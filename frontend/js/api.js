@@ -101,7 +101,8 @@
 
   const demo = {
     register: async () => { await wait(); return { id: 1 }; },
-    login: async (u) => { await wait(); return { token: 'demo-' + Date.now(), username: u }; },
+    login: async (u, p, phone) => { await wait(); return { token: 'demo-' + Date.now(), username: u || phone || '演示用户' }; },
+    sendCode: async () => { await wait(); return true; },
     check: async () => ({ loggedIn: !!localStorage.getItem('sg_token') }),
     me: async () => ({ id: 1, username: localStorage.getItem('sg_user') || '演示用户' }),
     logout: async () => true,
@@ -169,8 +170,9 @@
 
   // 真实后端实现
   const real = {
-    register: (username, password, phone) => http.post('/api/user/register', { username, password, phone }),
-    login: (username, password) => http.post('/api/user/login', { username, password }),
+    register: (username, password, phone, code) => http.post('/api/user/register', { username, password, phone, code }),
+    login: (username, password, phone, code) => http.post('/api/user/login', { username, password, phone, code }),
+    sendCode: (phone) => http.post('/api/user/send-code', { phone }),
     check: () => http.get('/api/user/check'),
     me: () => http.get('/api/user/me'),
     logout: () => http.post('/api/user/logout'),

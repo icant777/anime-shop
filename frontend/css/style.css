@@ -163,6 +163,14 @@ img{display:block;max-width:100%}
 .field input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,111,174,.2);outline:none;background:rgba(255,255,255,.72)}
 .field input::placeholder{color:#8f79a0}
 .login-page .btn{width:100%;padding:11px;margin-top:4px;font-size:15px}
+/* 验证码输入 + 发送按钮（同一行） */
+.code-row{display:flex;gap:6px;align-items:stretch}
+.code-row input{flex:1;min-width:0;padding:9px 10px}
+.code-send{flex:0 0 auto;padding:0 12px;border-radius:10px;border:1px solid var(--pink);
+  background:rgba(255,241,248,.92);color:#d62a76;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;transition:.2s}
+.code-send:hover:not(:disabled){background:var(--pink);color:#fff}
+.code-send:disabled{opacity:.55;cursor:not-allowed}
+.code-label-tip{font-size:10px;font-weight:600;color:#9b7bab}
 .switch{text-align:center;margin-top:11px;font-size:12px;color:#5d4769;font-weight:600;text-shadow:0 1px 3px rgba(255,255,255,.9)}
 .switch a{color:#d62a76;font-weight:800;cursor:pointer}
 .login-tip{position:absolute;left:34px;top:28px;bottom:auto;z-index:2;color:#fff;font-size:13px;line-height:1.8;text-shadow:0 1px 6px rgba(0,0,0,.85),0 0 3px rgba(0,0,0,.6)}

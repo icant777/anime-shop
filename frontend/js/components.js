@@ -37,9 +37,18 @@
                 <input v-model="form.password" type="password" placeholder="请输入密码" @keyup.enter="submit">
               </div>
             </div>
-            <div class="field" v-if="mode==='reg'">
-              <label>手机号</label>
-              <input v-model="form.phone" placeholder="请输入手机号">
+            <div class="field-row">
+              <div class="field">
+                <label>手机号 <span class="code-label-tip">（验证码登录/注册用）</span></label>
+                <input v-model="form.phone" placeholder="请输入手机号" maxlength="11" @keyup.enter="submit">
+              </div>
+              <div class="field">
+                <label>验证码 <span class="code-label-tip">（看后端控制台）</span></label>
+                <div class="code-row">
+                  <input v-model="form.code" placeholder="6位验证码" maxlength="6" @keyup.enter="submit">
+                  <button class="code-send" :disabled="cooldown > 0 || sending" @click="sendCode">{{ cooldown > 0 ? cooldown + 's' : '发送验证码' }}</button>
+                </div>
+              </div>
             </div>
             <div class="btn-row">
               <button class="btn" @click="submit" :disabled="loading">{{loading?'处理中...':(mode==='login'?'进入星幻':'注册并进入')}}</button>
@@ -56,23 +65,68 @@
         </div>
       </div>`,
     data() {
-      return { mode: 'login', loading: false, form: { username: '', password: '', phone: '' } };
+      return { mode: 'login', loading: false, sending: false, cooldown: 0, timer: null,
+               form: { username: '', password: '', phone: '', code: '' } };
+    },
+    beforeUnmount() {
+      if (this.timer) clearInterval(this.timer);
     },
     methods: {
+      async sendCode() {
+        const phone = (this.form.phone || '').trim();
+        if (!/^1\d{10}$/.test(phone)) return this.$toast('请填写正确的 11 位手机号', 'err');
+        if (this.cooldown > 0 || this.sending) return;
+        this.sending = true;
+        try {
+          await API.sendCode(phone);
+          this.$toast('验证码已生成，请看后端控制台', 'ok');
+          this.cooldown = 60;
+          this.timer = setInterval(() => {
+            this.cooldown--;
+            if (this.cooldown <= 0) {
+              clearInterval(this.timer);
+              this.timer = null;
+              this.cooldown = 0;
+            }
+          }, 1000);
+        } catch (e) {
+          this.$toast(e.message || '发送失败', 'err');
+        } finally {
+          this.sending = false;
+        }
+      },
       async submit() {
-        if (!this.form.username || !this.form.password) return this.$toast('请填写账号和密码', 'err');
+        const f = this.form;
+        const byCode = !!(f.code && f.code.trim());
+        if (byCode && !/^1\d{10}$/.test((f.phone || '').trim())) {
+          return this.$toast('验证码登录要填手机号', 'err');
+        }
+        if (this.mode === 'reg' && (!f.username || !f.password)) {
+          return this.$toast('注册请填写账号和密码', 'err');
+        }
+        if (!byCode && (!f.username || !f.password)) {
+          return this.$toast('请填写账号和密码', 'err');
+        }
+        if (this.mode === 'reg' && (f.phone || '').trim() && !byCode) {
+          return this.$toast('填了手机号请先发送验证码', 'err');
+        }
         this.loading = true;
         try {
           let res;
+          let nickname = f.username;
           if (this.mode === 'reg') {
-            await API.register(this.form.username, this.form.password, this.form.phone);
-            res = await API.login(this.form.username, this.form.password);
+            // 注册会消费验证码，注册完用账号+密码登录，不重复用同一个码
+            await API.register(f.username, f.password, f.phone || null, f.code || null);
+            res = await API.login(f.username, f.password);
+          } else if (byCode) {
+            res = await API.login(null, null, f.phone.trim(), f.code.trim());
+            nickname = (res.user && (res.user.username || res.user.phone)) || f.phone.trim();
           } else {
-            res = await API.login(this.form.username, this.form.password);
+            res = await API.login(f.username, f.password);
           }
           localStorage.setItem('sg_token', res.token);
-          localStorage.setItem('sg_user', this.form.username);
-          this.$toast('欢迎，' + this.form.username + '！', 'ok');
+          localStorage.setItem('sg_user', nickname);
+          this.$toast('欢迎，' + nickname + '！', 'ok');
           this.$router.push('/home');
         } catch (e) {
           this.$toast(e.message || '登录失败', 'err');
@@ -105,8 +159,8 @@
           </div>
         </div>
 
-        <!-- 主页横幅图（保留整张图片上半部分，界面不够大已在 CSS 高度加大到 200px） -->
-        <img class="banner-img" src="assets/img/banner.jpg?v=20261127i" alt="主页横幅">
+        <!-- 主页横幅图：三帧快速切换实现眨眼（睁眼→半闭→全闭→半闭→睁眼） -->
+        <img class="banner-img" :src="bannerFrames[bannerFrame]" alt="主页横幅">
 
         <div class="quick">
           <div class="q glass" @click="$router.push('/goods')">
@@ -144,17 +198,68 @@
         news: [],
         slides: ['assets/img/slide1.jpg', 'assets/img/slide2.jpg', 'assets/img/slide3.jpg'],
         currentSlide: 0,
-        timer: null
+        timer: null,
+        // 眨眼三帧：0 睁眼 / 1 半闭 / 2 全闭
+        bannerFrames: [
+          'assets/img/banner-blink-open.png?v=20261127l',
+          'assets/img/banner-blink-half.png?v=20261127l',
+          'assets/img/banner-blink-closed.png?v=20261127l'
+        ],
+        bannerFrame: 0,
+        blinkTimer: null,
+        blinkSteps: null,
+        blinkBurst: 0
       };
     },
     mounted() {
       API.goodsList({ page: 1, size: 8 }).then(d => { this.news = d.records; }).catch(() => {});
       this.timer = setInterval(() => { this.currentSlide = (this.currentSlide + 1) % this.slides.length; }, 3500);
+      // 每隔 3~6 秒随机眨一次眼
+      this.scheduleBlink();
     },
-    beforeUnmount() { clearInterval(this.timer); },
+    beforeUnmount() {
+      clearInterval(this.timer);
+      clearTimeout(this.blinkTimer);
+      if (this.blinkSteps) clearTimeout(this.blinkSteps);
+    },
     methods: {
       prev() { this.currentSlide = (this.currentSlide - 1 + this.slides.length) % this.slides.length; },
-      next() { this.currentSlide = (this.currentSlide + 1) % this.slides.length; }
+      next() { this.currentSlide = (this.currentSlide + 1) % this.slides.length; },
+      scheduleBlink() {
+        // 人清醒时平均每 2~4.5 秒眨一次
+        const delay = 1800 + Math.random() * 2700;
+        this.blinkTimer = setTimeout(() => { this.blinkBurst = 0; this.blink(); this.scheduleBlink(); }, delay);
+      },
+      blink() {
+        if (this.blinkSteps) return;
+        // 一次自然眨眼 ≈ 150ms：闭合快、闭住短、睁开快
+        const steps = [
+          { frame: 1, ms: 45 }, // 半闭
+          { frame: 2, ms: 50 }, // 全闭（短暂闭住）
+          { frame: 1, ms: 35 }, // 半闭回睁
+          { frame: 0, ms: 0 }   // 睁眼
+        ];
+        let i = 0;
+        const run = () => {
+          if (i >= steps.length) {
+            this.blinkSteps = null;
+            // 真人偶尔会连眨两下（约 20%），只连一次
+            if (this.blinkBurst === 0 && Math.random() < 0.2) {
+              this.blinkBurst = 1;
+              this.blinkSteps = setTimeout(() => {
+                this.blinkSteps = null;
+                this.blink(); // blinkBurst 保持 1，第二下结束后不再连眨
+              }, 140);
+            }
+            return;
+          }
+          this.bannerFrame = steps[i].frame;
+          const ms = steps[i].ms;
+          i++;
+          this.blinkSteps = setTimeout(run, ms);
+        };
+        run();
+      }
     }
   };
 
