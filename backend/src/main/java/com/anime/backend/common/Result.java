@@ -40,7 +40,7 @@ public class Result<T> implements Serializable {
         return new Result<>(400, msg, null);
     }
 
-    /** 未登录 */
+    /** 未登录：状态码 404（作业要求，原为 401） */
     public static <T> Result<T> unauthorized() {
         return new Result<>(404, "未登录或登录已过期", null);
     }
