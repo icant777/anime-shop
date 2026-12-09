@@ -7,7 +7,7 @@ import java.io.Serializable;
 /**
  * 统一返回结果：所有接口都返回这个结构
  * { "code": 200, "msg": "ok", "data": ... }
- * code=200 成功；400 参数/业务错误；401 未登录；500 系统错误
+ * code=200 成功；400 参数/业务错误；404 未登录；500 系统错误
  */
 @Data
 public class Result<T> implements Serializable {
@@ -42,6 +42,6 @@ public class Result<T> implements Serializable {
 
     /** 未登录 */
     public static <T> Result<T> unauthorized() {
-        return new Result<>(401, "未登录或登录已过期", null);
+        return new Result<>(404, "未登录或登录已过期", null);
     }
 }
