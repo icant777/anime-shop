@@ -10,11 +10,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
-@TableName("user")
+@TableName("user")//这个类对应数据库里的user表，@tableName.@tableField就是在告诉mybatis"这个属性对应哪一列“，这就是映射-表和对象一一对应
 public class User {
     @TableId(type = IdType.AUTO)
     private Long id;
-    private String username;
+    private String username;//对应表的username列
     private String phone;
     private String email;
     @TableField("password_hash")
