@@ -450,3 +450,52 @@ img{display:block;max-width:100%}
   .btn-row .switch{flex:none;white-space:normal}
   .login-bottom-fill{height:18vh}
 }
+
+/* ===== 三身份：角色徽章 ===== */
+.role-badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;margin-right:6px;white-space:nowrap}
+.role-badge.r1{background:#ffe3ee;color:#d81b60}
+.role-badge.r2{background:#e3f0ff;color:#1565c0}
+.role-badge.r3{background:#fff0d6;color:#b26a00}
+
+/* ===== 管理后台 / 商家店铺 / 聊天 通用 ===== */
+.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.admin-tabs .tab{padding:8px 16px;border:none;border-radius:20px;background:#fff;color:var(--text,#555);cursor:pointer;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.admin-tabs .tab.on{background:var(--pink);color:#fff;font-weight:800}
+.admin-panel{padding:20px}
+.panel-title{font-size:16px;font-weight:800;margin-bottom:14px}
+.admin-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.admin-row{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:rgba(255,255,255,.7);border-radius:12px;gap:12px;flex-wrap:wrap}
+.row-main{flex:1;min-width:180px;font-size:14px}
+.row-ops{display:flex;align-items:center;gap:10px}
+.pill{font-size:12px;padding:3px 10px;border-radius:20px;font-weight:700}
+.pill.ok{background:#e6f7ec;color:#1b8a3a}
+.pill.off{background:#fdeaea;color:#c62828}
+.btn.danger{background:#ff6b81;color:#fff}
+.btn.primary{background:var(--pink);color:#fff}
+.admin-form{display:flex;gap:10px;flex-wrap:wrap}
+.admin-form.vertical{flex-direction:column;max-width:460px}
+.admin-form input{flex:1;min-width:130px;padding:9px 12px;border:1px solid #f0d9e2;border-radius:10px;font-size:14px;outline:none}
+.admin-form input:focus{border-color:var(--pink)}
+.shop-head{padding:20px;margin-bottom:8px}
+.shop-head h2{margin:0 0 4px;color:var(--pink)}
+
+/* ===== 聊天页 ===== */
+.chat-wrap{display:flex;height:520px;overflow:hidden}
+.chat-side{width:260px;border-right:1px solid #f0d9e2;overflow-y:auto;flex-shrink:0}
+.chat-side-title{padding:14px;font-weight:800;border-bottom:1px solid #f0d9e2}
+.chat-item{padding:12px 14px;cursor:pointer;border-bottom:1px solid #faf0f4}
+.chat-item:hover{background:#fff6fa}
+.chat-item.on{background:#ffe9f1}
+.ci-name{font-weight:800;font-size:14px}
+.ci-last{font-size:12px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.ci-goods{font-size:11px;color:var(--pink);margin-top:3px}
+.chat-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.chat-head{padding:14px;font-weight:800;border-bottom:1px solid #f0d9e2}
+.chat-body{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.bubble{max-width:70%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.5}
+.bubble.mine{align-self:flex-end;background:var(--pink);color:#fff;border-bottom-right-radius:4px}
+.bubble.theirs{align-self:flex-start;background:#f4f4f6;color:#333;border-bottom-left-radius:4px}
+.chat-input{display:flex;gap:8px;padding:12px;border-top:1px solid #f0d9e2}
+.chat-input input{flex:1;padding:10px 14px;border:1px solid #f0d9e2;border-radius:20px;outline:none;font-size:14px}
+.chat-input input:focus{border-color:var(--pink)}
+@media(max-width:640px){.chat-side{width:130px}.chat-wrap{height:460px}}

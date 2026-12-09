@@ -551,6 +551,7 @@ CREATE TABLE `merchant` (
   `shop_name` varchar(100) NOT NULL COMMENT '店铺名称',
   `owner_name` varchar(50) DEFAULT NULL COMMENT '经营者姓名',
   `contact_phone` varchar(20) DEFAULT NULL COMMENT '联系电话',
+  `owner_user_id` bigint(20) DEFAULT NULL COMMENT '绑定商家登录账号user.id',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '商家状态：1正常 2关店 3失联（触发赔付判断）',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -565,7 +566,7 @@ CREATE TABLE `merchant` (
 
 LOCK TABLES `merchant` WRITE;
 /*!40000 ALTER TABLE `merchant` DISABLE KEYS */;
-INSERT INTO `merchant` VALUES (1,'谷子小铺','张三',NULL,1,'2026-11-20 16:26:25','2026-11-20 16:26:25'),(2,'二次元周边店','李四',NULL,1,'2026-11-20 16:26:25','2026-11-20 16:26:25');
+INSERT INTO `merchant` VALUES (1,'谷子小铺','张三',NULL,9011,1,'2026-11-20 16:26:25','2026-11-20 16:26:25'),(2,'二次元周边店','李四',NULL,NULL,1,'2026-11-20 16:26:25','2026-11-20 16:26:25');
 /*!40000 ALTER TABLE `merchant` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -928,13 +929,14 @@ CREATE TABLE `user` (
   `birth_date` date DEFAULT NULL COMMENT '出生日期，用于判定未成年',
   `avatar_url` varchar(500) DEFAULT NULL COMMENT '头像URL',
   `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '账号状态：1正常 2禁用 3注销',
+  `role` tinyint(4) NOT NULL DEFAULT '1' COMMENT '角色：1买家 2商家 3管理员',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`),
   UNIQUE KEY `uk_phone` (`phone`),
   KEY `idx_realname_status` (`realname_status`)
-) ENGINE=InnoDB AUTO_INCREMENT=9007 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户表';
+) ENGINE=InnoDB AUTO_INCREMENT=9012 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -943,7 +945,7 @@ CREATE TABLE `user` (
 
 LOCK TABLES `user` WRITE;
 /*!40000 ALTER TABLE `user` DISABLE KEYS */;
-INSERT INTO `user` VALUES (9002,'xiaoxu','13800000001',NULL,'e10adc3949ba59abbe56e057f20f883e',0,NULL,NULL,NULL,1,'2026-11-20 16:30:55','2026-11-20 16:30:55'),(9004,'y7','13458468470',NULL,'f379eaf3c831b04de153469d1bec345e',0,NULL,NULL,NULL,1,'2026-11-20 17:11:59','2026-11-20 17:11:59'),(9006,'icant','1',NULL,'f379eaf3c831b04de153469d1bec345e',0,NULL,NULL,NULL,1,'2026-11-25 14:40:26','2026-11-25 14:40:26');
+INSERT INTO `user` VALUES (9002,'xiaoxu','13800000001',NULL,'e10adc3949ba59abbe56e057f20f883e',0,NULL,NULL,NULL,1,1,'2026-11-20 16:30:55','2026-11-20 16:30:55'),(9004,'y7','13458468470',NULL,'f379eaf3c831b04de153469d1bec345e',0,NULL,NULL,NULL,1,1,'2026-11-20 17:11:59','2026-11-20 17:11:59'),(9006,'icant','1',NULL,'f379eaf3c831b04de153469d1bec345e',0,NULL,NULL,NULL,1,1,'2026-11-25 14:40:26','2026-11-25 14:40:26');,(9010,'admin','13900000000',NULL,'e10adc3949ba59abbe56e057f20f883e',1,NULL,NULL,NULL,1,3,'2026-12-09 15:00:00','2026-12-09 15:00:00'),(9011,'seller','13900000001',NULL,'e10adc3949ba59abbe56e057f20f883e',1,NULL,NULL,NULL,1,2,'2026-12-09 15:00:00','2026-12-09 15:00:00')
 /*!40000 ALTER TABLE `user` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -1071,5 +1073,57 @@ UNLOCK TABLES;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
+--
+-- 新增：活动表 / 聊天会话表 / 聊天消息表（三身份+买卖家聊天功能）
+--
+DROP TABLE IF EXISTS `activity`;
+CREATE TABLE `activity` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '活动ID',
+  `title` varchar(100) NOT NULL COMMENT '活动标题',
+  `cover_url` varchar(500) DEFAULT NULL COMMENT '活动封面',
+  `description` text COMMENT '活动详情',
+  `discount_type` tinyint(4) NOT NULL DEFAULT '1' COMMENT '优惠类型：1折扣 2满减 3赠品',
+  `discount_value` decimal(10,2) DEFAULT NULL COMMENT '优惠值',
+  `start_time` datetime DEFAULT NULL COMMENT '开始时间',
+  `end_time` datetime DEFAULT NULL COMMENT '结束时间',
+  `status` tinyint(4) NOT NULL DEFAULT '1' COMMENT '状态：1进行中 2已结束 3已下架',
+  `created_by` bigint(20) DEFAULT NULL COMMENT '发布管理员ID',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`), KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='营销活动表';
+
+INSERT INTO `activity` VALUES (1,'开学季谷子特惠',NULL,'全场徽章立卡满100减20，限量供应',2,20.00,now(),date_add(now(),interval 30 day),1,9010,now(),now()),(2,'新会员专享9折',NULL,'新用户首单享9折优惠',1,9.00,now(),date_add(now(),interval 60 day),1,9010,now(),now());
+
+DROP TABLE IF EXISTS `chat_session`;
+CREATE TABLE `chat_session` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '会话ID',
+  `buyer_id` bigint(20) NOT NULL COMMENT '买家ID',
+  `seller_id` bigint(20) NOT NULL COMMENT '商家用户ID',
+  `merchant_id` bigint(20) DEFAULT NULL COMMENT '关联商家ID',
+  `goods_id` bigint(20) DEFAULT NULL COMMENT '咨询商品ID',
+  `last_message` varchar(300) DEFAULT NULL COMMENT '最后一条消息',
+  `last_time` datetime DEFAULT NULL COMMENT '最后消息时间',
+  `status` tinyint(4) NOT NULL DEFAULT '1',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_pair` (`buyer_id`,`seller_id`,`goods_id`),
+  KEY `idx_buyer` (`buyer_id`), KEY `idx_seller` (`seller_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='聊天会话表';
+
+DROP TABLE IF EXISTS `chat_message`;
+CREATE TABLE `chat_message` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '消息ID',
+  `session_id` bigint(20) NOT NULL COMMENT '会话ID',
+  `sender_id` bigint(20) NOT NULL COMMENT '发送者ID',
+  `sender_role` tinyint(4) NOT NULL COMMENT '1买家 2商家',
+  `content` varchar(500) NOT NULL COMMENT '消息内容',
+  `is_read` tinyint(4) NOT NULL DEFAULT '0' COMMENT '是否已读',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`), KEY `idx_session` (`session_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='聊天消息表';
 
 -- Dump completed on 2026-11-26 11:51:17

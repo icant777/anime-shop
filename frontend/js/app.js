@@ -28,7 +28,11 @@
     { path: '/goods', component: Pages.Goods },
     { path: '/goods/:id', component: Pages.Goods },
     { path: '/video', component: Pages.Video, meta: { auth: true } },
-    { path: '/orders', component: Pages.Orders, meta: { auth: true } }
+    { path: '/orders', component: Pages.Orders, meta: { auth: true } },
+    { path: '/admin', component: Pages.Admin, meta: { auth: true, role: 3 } },
+    { path: '/shop', component: Pages.Shop, meta: { auth: true, role: 2 } },
+    { path: '/chat', component: Pages.Chat, meta: { auth: true } },
+    { path: '/chat/:sessionId', component: Pages.Chat, meta: { auth: true } }
   ];
   const router = createRouter({ history: createWebHashHistory(), routes });
 
@@ -39,6 +43,11 @@
     const token = localStorage.getItem('sg_token');
     if (to.meta.auth && !token) return next('/login');
     if (to.path === '/login' && token) return next('/home');
+    // 角色校验：管理后台仅管理员(3)，店铺仅商家(2)
+    if (to.meta.role) {
+      const role = Number(localStorage.getItem('sg_role') || 1);
+      if (role !== to.meta.role && !(to.meta.role === 2 && role === 3)) return next('/home');
+    }
     next();
   });
 
@@ -51,7 +60,7 @@
       SignPanel: Widgets.SignPanel,
       DesktopPet: Widgets.DesktopPet
     },
-    data() { return { toast: null, user: localStorage.getItem('sg_user') || '' }; },
+    data() { return { toast: null, user: localStorage.getItem('sg_user') || '', role: Number(localStorage.getItem('sg_role') || 1) }; },
     methods: {
       showToast(msg, type) {
         this.toast = { msg, type: type || '' };
@@ -63,7 +72,9 @@
         API.logout().catch(() => {});
         localStorage.removeItem('sg_token');
         localStorage.removeItem('sg_user');
+        localStorage.removeItem('sg_role');
         this.user = '';
+        this.role = 1;
         this.$router.push('/login');
       }
     },
@@ -78,8 +89,12 @@
               <router-link to="/goods">逛商品</router-link>
               <router-link to="/video">视频社区</router-link>
               <router-link to="/orders">我的订单</router-link>
+              <router-link to="/chat">消息</router-link>
+              <router-link to="/shop" v-if="role===2||role===3">我的店铺</router-link>
+              <router-link to="/admin" v-if="role===3">管理后台</router-link>
             </nav>
             <div class="userbox">
+              <span class="role-badge" :class="'r'+role">{{role===3?'管理员':role===2?'商家':'买家'}}</span>
               <div class="avatar">{{user?user[0].toUpperCase():'游'}}</div>
               <span class="muted">{{user||'游客'}}</span>
               <button class="btn sm ghost" @click="logout">退出</button>

@@ -165,7 +165,29 @@
     videoMy: async () => state.videos.slice(),
     videoLike: async (id) => { await wait(); const v = state.videos.find(x => x.id === Number(id)); if (v) v.likeCount = (v.likeCount || 0) + 1; return { likeCount: v ? v.likeCount : 1 }; },
     videoView: async (id) => { const v = state.videos.find(x => x.id === Number(id)); if (v) v.viewCount = (v.viewCount || 0) + 1; return {}; },
-    videoUrl: () => 'assets/video/goods-show.mp4'
+    videoUrl: () => 'assets/video/goods-show.mp4',
+    // ===== 三身份 / 管理端（DEMO 假数据）=====
+    adminUsers: async () => state.demoUsers || [],
+    adminToggleBan: async () => true,
+    adminVideos: async () => state.videos.map(v => ({ video: v, username: v.username })),
+    adminToggleVideo: async () => true,
+    adminToggleGoods: async () => true,
+    adminCoupons: async () => [],
+    adminPublishCoupon: async (b) => b,
+    adminActivities: async () => state.activities || [],
+    adminPublishActivity: async (b) => b,
+    adminToggleActivity: async () => true,
+    publicActivities: async () => state.activities || [],
+    merchantHome: async () => ({ shop: { shopName: '演示店铺' }, goods: goodsSeed.slice(0, 5), goodsCount: 5 }),
+    merchantAddGoods: async (b) => b,
+    merchantToggleGoods: async () => true,
+    merchantCategories: async () => categoriesSeed,
+    merchantAddCategory: async (b) => b,
+    chatOpen: async () => ({ id: 1 }),
+    chatSessions: async () => state.chatSessions || [],
+    chatMessages: async () => state.chatMsgs || [],
+    chatSend: async (sid, content) => { state.chatMsgs = state.chatMsgs || []; state.chatMsgs.push({ id: Date.now(), senderRole: 1, content }); return {}; },
+    chatUnread: async () => ({ unread: 0 })
   };
 
   // 真实后端实现
@@ -194,7 +216,31 @@
     videoMy: () => http.get('/api/video/my'),
     videoLike: (id) => http.post('/api/video/like/' + id),
     videoView: (id) => http.post('/api/video/view/' + id),
-    videoUrl: (path) => path ? (BASE + path) : ''
+    videoUrl: (path) => path ? (BASE + path) : '',
+    // ===== 管理端扩展（需管理员权限）=====
+    adminUsers: () => http.get('/api/admin-ext/users'),
+    adminToggleBan: (id, status) => http.post('/api/admin-ext/users/' + id + '/toggle-ban', { status }),
+    adminVideos: () => http.get('/api/admin-ext/videos'),
+    adminToggleVideo: (id, on) => http.post('/api/admin-ext/videos/' + id + '/toggle', { on }),
+    adminToggleGoods: (id, on) => http.post('/api/admin-ext/goods/' + id + '/toggle', { on }),
+    adminCoupons: () => http.get('/api/admin-ext/coupons'),
+    adminPublishCoupon: (body) => http.post('/api/admin-ext/coupons', body),
+    adminActivities: () => http.get('/api/admin-ext/activities'),
+    adminPublishActivity: (body) => http.post('/api/admin-ext/activities', body),
+    adminToggleActivity: (id) => http.post('/api/admin-ext/activities/' + id + '/toggle', {}),
+    publicActivities: () => http.get('/api/admin-ext/public/activities'),
+    // ===== 商家端 =====
+    merchantHome: () => http.get('/api/merchant/home'),
+    merchantAddGoods: (body) => http.post('/api/merchant/goods', body),
+    merchantToggleGoods: (id, status) => http.post('/api/merchant/goods/' + id + '/toggle', { status }),
+    merchantCategories: () => http.get('/api/merchant/categories'),
+    merchantAddCategory: (body) => http.post('/api/merchant/categories', body),
+    // ===== 聊天 =====
+    chatOpen: (goodsId) => http.post('/api/chat/open', { goodsId }),
+    chatSessions: () => http.get('/api/chat/sessions'),
+    chatMessages: (sid) => http.get('/api/chat/messages/' + sid),
+    chatSend: (sid, content) => http.post('/api/chat/send', { sessionId: sid, content }),
+    chatUnread: () => http.get('/api/chat/unread')
   };
 
   const api = DEMO ? demo : real;

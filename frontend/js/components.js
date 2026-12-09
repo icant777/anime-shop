@@ -126,6 +126,9 @@
           }
           localStorage.setItem('sg_token', res.token);
           localStorage.setItem('sg_user', nickname);
+          // 保存角色：1买家 2商家 3管理员（决定顶部显示哪些入口）
+          localStorage.setItem('sg_role', String((res.user && res.user.role) || 1));
+          if (res.user && res.user.id) localStorage.setItem('sg_uid', String(res.user.id));
           this.$toast('欢迎，' + nickname + '！', 'ok');
           this.$router.push('/home');
         } catch (e) {
@@ -201,9 +204,9 @@
         timer: null,
         // 眨眼三帧：0 睁眼 / 1 半闭 / 2 全闭
         bannerFrames: [
-          'assets/img/banner-blink-open.png?v=20261127l',
-          'assets/img/banner-blink-half.png?v=20261127l',
-          'assets/img/banner-blink-closed.png?v=20261127l'
+          'assets/img/banner-blink-open.png?v=20261209a',
+          'assets/img/banner-blink-half.png?v=20261209a',
+          'assets/img/banner-blink-closed.png?v=20261209a'
         ],
         bannerFrame: 0,
         blinkTimer: null,
@@ -331,6 +334,7 @@
                   <button @click="qty>1&&qty--">−</button><span>{{qty}}</span><button @click="qty++">+</button>
                 </div>
                 <button class="btn" style="width:100%" @click="buy">立即购买 · ¥{{totalPrice}}</button>
+                <button class="btn ghost" style="width:100%;margin-top:8px" @click="contactSeller">💬 联系卖家</button>
               </div>
             </div>
           </div>
@@ -407,6 +411,14 @@
           this.load();
         } catch (e) { this.$toast(e.message || '下单失败', 'err'); }
         finally { this.ordering = false; }
+      },
+      contactSeller() {
+        if (!this.detail) return this.$toast('请先选择商品', 'err');
+        if (!localStorage.getItem('sg_token')) return this.$toast('请先登录', 'err');
+        API.chatOpen(this.detail.goods.id).then(s => {
+          this.detail = null;
+          this.$router.push('/chat/' + s.id);
+        }).catch(e => this.$toast(e.message, 'err'));
       }
     }
   };
@@ -482,6 +494,270 @@
     mounted() { API.myOrders().then(d => { this.list = Array.isArray(d) ? d : (d.records || []); }).catch(() => {}); },
     methods: {
       statusText(s) { return ({ 1: '待付款', 2: '已付款', 3: '已完成', 4: '已取消' })[s] || ('状态' + s); }
+    }
+  };
+
+
+  // ============ 管理后台（仅管理员 role=3）============
+  P.Admin = {
+    template: `
+      <div class="container page">
+        <div class="page-head section-title">⚙️ 管理后台</div>
+        <div class="admin-tabs">
+          <button v-for="t in tabs" :key="t.key" :class="['tab',{on:tab===t.key}]" @click="switchTab(t.key)">{{t.label}}</button>
+        </div>
+        <div class="glass admin-panel">
+          <!-- 用户管理 -->
+          <div v-if="tab==='users'">
+            <div class="panel-title">用户管理 <span class="muted">（封禁后该用户无法登录）</span></div>
+            <div class="admin-list">
+              <div v-for="u in users" :key="u.id" class="admin-row">
+                <div class="row-main"><b>{{u.username}}</b> <span class="muted">ID {{u.id}} · {{roleText(u.role)}}</span></div>
+                <div class="row-ops">
+                  <span :class="['pill', u.status===1?'ok':'off']">{{u.status===1?'正常':'已封禁'}}</span>
+                  <button class="btn sm" :class="u.status===1?'danger':'primary'" @click="ban(u)">{{u.status===1?'封禁':'解封'}}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 视频管理 -->
+          <div v-if="tab==='videos'">
+            <div class="panel-title">视频管理 <span class="muted">（下架后前台不再显示）</span></div>
+            <div class="admin-list">
+              <div v-for="v in videos" :key="v.video.id" class="admin-row">
+                <div class="row-main"><b>{{v.video.title}}</b> <span class="muted">by {{v.username}}</span></div>
+                <div class="row-ops">
+                  <span :class="['pill', v.video.status===1?'ok':'off']">{{v.video.status===1?'上架中':'已下架'}}</span>
+                  <button class="btn sm" @click="toggleVideo(v.video)">{{v.video.status===1?'下架':'上架'}}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 商品管理 -->
+          <div v-if="tab==='goods'">
+            <div class="panel-title">商品管理 <span class="muted">（下架衣服等商品）</span></div>
+            <div class="admin-list">
+              <div v-for="g in goods" :key="g.id" class="admin-row">
+                <div class="row-main"><b>{{g.goodsName}}</b> <span class="muted">¥{{g.minPrice}}</span></div>
+                <div class="row-ops">
+                  <span :class="['pill', g.status===1?'ok':'off']">{{g.status===1?'上架中':'已下架'}}</span>
+                  <button class="btn sm" @click="toggleGoods(g)">{{g.status===1?'下架':'上架'}}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 优惠券 -->
+          <div v-if="tab==='coupons'">
+            <div class="panel-title">发布优惠券</div>
+            <div class="admin-form">
+              <input v-model="coupon.couponName" placeholder="券名称，如 满100减20">
+              <input v-model.number="coupon.discountValue" type="number" placeholder="优惠金额">
+              <input v-model.number="coupon.thresholdAmount" type="number" placeholder="满多少元">
+              <input v-model.number="coupon.totalCount" type="number" placeholder="发放数量">
+              <button class="btn primary" @click="publishCoupon">发布</button>
+            </div>
+            <div class="admin-list">
+              <div v-for="c in coupons" :key="c.id" class="admin-row">
+                <div class="row-main"><b>{{c.couponName}}</b> <span class="muted">满{{c.thresholdAmount}}减{{c.discountValue}} · 已领{{c.claimedCount}}/{{c.totalCount}}</span></div>
+              </div>
+            </div>
+          </div>
+          <!-- 活动 -->
+          <div v-if="tab==='activities'">
+            <div class="panel-title">发布活动</div>
+            <div class="admin-form">
+              <input v-model="activity.title" placeholder="活动标题">
+              <input v-model="activity.description" placeholder="活动简介">
+              <input v-model.number="activity.discountValue" type="number" placeholder="优惠值（如 8 表示8折）">
+              <input v-model.number="activity.durationDays" type="number" placeholder="持续天数">
+              <button class="btn primary" @click="publishActivity">发布</button>
+            </div>
+            <div class="admin-list">
+              <div v-for="a in activities" :key="a.id" class="admin-row">
+                <div class="row-main"><b>{{a.title}}</b> <span class="muted">{{a.description}}</span></div>
+                <div class="row-ops">
+                  <span :class="['pill', a.status===1?'ok':'off']">{{a.status===1?'进行中':'已下架'}}</span>
+                  <button class="btn sm" v-if="a.status===1" @click="offActivity(a)">下架</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`,
+    data() {
+      return {
+        tab: 'users',
+        tabs: [
+          { key: 'users', label: '用户管理' }, { key: 'videos', label: '视频管理' },
+          { key: 'goods', label: '商品管理' }, { key: 'coupons', label: '优惠券' }, { key: 'activities', label: '活动管理' }
+        ],
+        users: [], videos: [], goods: [], coupons: [], activities: [],
+        coupon: { couponName: '', discountValue: null, thresholdAmount: null, totalCount: 100 },
+        activity: { title: '', description: '', discountValue: null, durationDays: 30 }
+      };
+    },
+    mounted() { this.load(); },
+    methods: {
+      load() {
+        API.adminUsers().then(d => this.users = d || []).catch(() => {});
+        API.adminVideos().then(d => this.videos = d || []).catch(() => {});
+        API.adminCoupons().then(d => this.coupons = d || []).catch(() => {});
+        API.adminActivities().then(d => this.activities = d || []).catch(() => {});
+        if (this.tab === 'goods') this.loadGoods();
+      },
+      loadGoods() { API.goodsList({ page: 1, size: 100 }).then(d => this.goods = d.records || []).catch(() => {}); },
+      switchTab(t) { this.tab = t; if (t === 'goods') this.loadGoods(); },
+      roleText(r) { return ({ 1: '买家', 2: '商家', 3: '管理员' })[r] || '用户'; },
+      ban(u) {
+        API.adminToggleBan(u.id, u.status === 1 ? 2 : 1).then(() => {
+          this.$toast(u.status === 1 ? '已封禁 ' + u.username : '已解封', 'ok');
+          u.status = u.status === 1 ? 2 : 1;
+        }).catch(e => this.$toast(e.message, 'err'));
+      },
+      toggleVideo(v) {
+        API.adminToggleVideo(v.id, v.status !== 1).then(() => { v.status = v.status === 1 ? 2 : 1; this.$toast('操作成功', 'ok'); }).catch(e => this.$toast(e.message, 'err'));
+      },
+      toggleGoods(g) {
+        API.adminToggleGoods(g.id, g.status !== 1).then(() => { g.status = g.status === 1 ? 2 : 1; this.$toast('操作成功', 'ok'); }).catch(e => this.$toast(e.message, 'err'));
+      },
+      publishCoupon() {
+        if (!this.coupon.couponName) return this.$toast('请填券名称', 'err');
+        API.adminPublishCoupon({ ...this.coupon, couponType: 2, scopeType: 0, validDays: 7 }).then(() => {
+          this.$toast('优惠券发布成功', 'ok'); this.coupon.couponName = ''; this.load();
+        }).catch(e => this.$toast(e.message, 'err'));
+      },
+      publishActivity() {
+        if (!this.activity.title) return this.$toast('请填活动标题', 'err');
+        API.adminPublishActivity({ ...this.activity, discountType: 1 }).then(() => {
+          this.$toast('活动发布成功', 'ok'); this.activity.title = ''; this.load();
+        }).catch(e => this.$toast(e.message, 'err'));
+      },
+      offActivity(a) {
+        API.adminToggleActivity(a.id).then(() => { a.status = 3; this.$toast('已下架', 'ok'); }).catch(e => this.$toast(e.message, 'err'));
+      }
+    }
+  };
+
+  // ============ 商家店铺（仅商家 role=2）============
+  P.Shop = {
+    template: `
+      <div class="container page">
+        <div class="page-head section-title">🏪 我的店铺</div>
+        <div class="glass shop-head">
+          <div><h2>{{home.shop ? home.shop.shopName : '我的店铺'}}</h2>
+          <div class="muted">在售商品 {{home.goodsCount || 0}} 件</div></div>
+        </div>
+        <div class="admin-tabs">
+          <button :class="['tab',{on:tab==='goods'}]" @click="tab='goods'">我的商品</button>
+          <button :class="['tab',{on:tab==='add'}]" @click="tab='add'">上架商品</button>
+          <button :class="['tab',{on:tab==='cats'}]" @click="tab='cats'">新增类目</button>
+        </div>
+        <div class="glass admin-panel">
+          <div v-if="tab==='goods'">
+            <div class="admin-list">
+              <div v-for="g in home.goods || []" :key="g.id" class="admin-row">
+                <div class="row-main"><b>{{g.goodsName}}</b> <span class="muted">¥{{g.minPrice}}</span></div>
+                <div class="row-ops"><span :class="['pill',g.status===1?'ok':'off']">{{g.status===1?'在售':'已下架'}}</span>
+                <button class="btn sm" @click="toggle(g)">{{g.status===1?'下架':'上架'}}</button></div>
+              </div>
+            </div>
+            <div class="empty" v-if="!(home.goods||[]).length">暂无商品，去上架一件吧</div>
+          </div>
+          <div v-if="tab==='add'" class="admin-form vertical">
+            <input v-model="fg.goodsCode" placeholder="商品编码，如 MY-GOODS-001">
+            <input v-model="fg.goodsName" placeholder="商品名称">
+            <input v-model.number="fg.ipId" type="number" placeholder="IP ID（可在商品页查看现有商品IP）">
+            <input v-model.number="fg.characterId" type="number" placeholder="角色 ID">
+            <input v-model.number="fg.minPrice" type="number" placeholder="最低价">
+            <input v-model="fg.images" placeholder="图片路径（可选）">
+            <input v-model="fg.detail" placeholder="商品描述（可选）">
+            <button class="btn primary" @click="addGoods">上架</button>
+          </div>
+          <div v-if="tab==='cats'">
+            <div class="admin-form">
+              <input v-model="fc.categoryName" placeholder="新类目名称">
+              <input v-model.number="fc.parentId" type="number" placeholder="父类目ID（可选，填了就是二级）">
+              <button class="btn primary" @click="addCategory">新增</button>
+            </div>
+            <div class="admin-list">
+              <div v-for="c in categories" :key="c.id" class="admin-row">
+                <div class="row-main">{{c.categoryName}} <span class="muted">ID {{c.id}} · {{c.level===1?'一级':'二级'}}</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`,
+    data() { return { tab: 'goods', home: {}, categories: [], fg: {}, fc: {} }; },
+    mounted() { this.load(); },
+    methods: {
+      load() {
+        API.merchantHome().then(d => this.home = d || {}).catch(e => this.$toast(e.message, 'err'));
+        API.merchantCategories().then(d => this.categories = d || []).catch(() => {});
+      },
+      toggle(g) { API.merchantToggleGoods(g.id, g.status === 1 ? 2 : 1).then(() => { g.status = g.status === 1 ? 2 : 1; this.$toast('操作成功', 'ok'); }).catch(e => this.$toast(e.message, 'err')); },
+      addGoods() {
+        if (!this.fg.goodsName || !this.fg.goodsCode) return this.$toast('请填编码和名称', 'err');
+        API.merchantAddGoods(this.fg).then(() => { this.$toast('上架成功', 'ok'); this.fg = {}; this.tab = 'goods'; this.load(); }).catch(e => this.$toast(e.message, 'err'));
+      },
+      addCategory() {
+        if (!this.fc.categoryName) return this.$toast('请填类目名称', 'err');
+        API.merchantAddCategory(this.fc).then(() => { this.$toast('类目已新增', 'ok'); this.fc = {}; this.load(); }).catch(e => this.$toast(e.message, 'err'));
+      }
+    }
+  };
+
+  // ============ 聊天页（买家↔卖家）============
+  P.Chat = {
+    template: `
+      <div class="container page">
+        <div class="page-head section-title">💬 消息中心</div>
+        <div class="chat-wrap glass">
+          <div class="chat-side">
+            <div class="chat-side-title">会话列表</div>
+            <div v-for="s in sessions" :key="s.session.id" :class="['chat-item',{on:s.session.id===sid}]" @click="open(s.session.id)">
+              <div class="ci-name">{{s.peerName}}</div>
+              <div class="ci-last">{{s.session.lastMessage||'打个招呼吧～'}}</div>
+              <div class="ci-goods" v-if="s.goodsName">关于：{{s.goodsName}}</div>
+            </div>
+            <div class="empty" v-if="!sessions.length">还没有会话，去商品详情页联系卖家吧</div>
+          </div>
+          <div class="chat-main">
+            <template v-if="sid">
+              <div class="chat-head">{{peerName}}</div>
+              <div class="chat-body">
+                <div v-for="m in messages" :key="m.id" :class="['bubble', m.senderId===myId?'mine':'theirs']">{{m.content}}</div>
+                <div class="empty" v-if="!messages.length">说点什么吧～</div>
+              </div>
+              <div class="chat-input">
+                <input v-model="draft" @keyup.enter="send" placeholder="输入消息，回车发送">
+                <button class="btn primary" @click="send">发送</button>
+              </div>
+            </template>
+            <div class="empty" v-else>选择左侧会话开始聊天</div>
+          </div>
+        </div>
+      </div>`,
+    data() { return { sessions: [], messages: [], sid: null, draft: '', peerName: '', myId: null }; },
+    mounted() {
+      this.myId = Number(localStorage.getItem('sg_uid') || 0);
+      this.loadSessions();
+      if (this.$route.params.sessionId) this.open(this.$route.params.sessionId);
+      this.timer = setInterval(() => { if (this.sid) this.loadMessages(false); }, 3000);
+    },
+    beforeUnmount() { clearInterval(this.timer); },
+    methods: {
+      loadSessions() { API.chatSessions().then(d => this.sessions = d || []).catch(() => {}); },
+      open(id) {
+        this.sid = id;
+        const s = this.sessions.find(x => x.session.id === id);
+        this.peerName = s ? s.peerName : '聊天';
+        this.loadMessages(true);
+      },
+      loadMessages(markRead) { API.chatMessages(this.sid).then(d => { this.messages = d || []; if (markRead) this.loadSessions(); }).catch(() => {}); },
+      send() {
+        const text = this.draft.trim(); if (!text || !this.sid) return;
+        API.chatSend(this.sid, text).then(() => { this.draft = ''; this.loadMessages(false); this.loadSessions(); }).catch(e => this.$toast(e.message, 'err'));
+      }
     }
   };
 

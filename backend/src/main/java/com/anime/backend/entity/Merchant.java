@@ -12,5 +12,7 @@ public class Merchant {
     private Long id;
     @com.baomidou.mybatisplus.annotation.TableField("shop_name")
     private String shopName;
+    @com.baomidou.mybatisplus.annotation.TableField("owner_user_id")
+    private Long ownerUserId;
     private Integer status;
 }

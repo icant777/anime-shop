@@ -28,6 +28,7 @@ public class User {
     @TableField("avatar_url")
     private String avatarUrl;
     private Integer status;
+    private Integer role; // 角色：1买家 2商家 3管理员
     @TableField("created_at")
     private LocalDateTime createdAt;
     @TableField("updated_at")

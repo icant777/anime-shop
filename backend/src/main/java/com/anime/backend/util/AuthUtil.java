@@ -1,6 +1,7 @@
 package com.anime.backend.util;
 
 import com.anime.backend.common.BizException;
+import com.anime.backend.entity.User;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -50,4 +51,38 @@ public class AuthUtil {
         }
         return uid;
     }
+
+    /**
+     * 要求管理员身份（role=3），否则抛 403。
+     * 教学项目：读 user 表的 role 字段判断，真实项目应放 Spring Security。
+     */
+    public Long requireAdminId() {
+        Long uid = requireUserId();
+        Object role = redisTemplate.opsForValue().get("anime:role:" + uid);
+        Integer r;
+        if (role instanceof Number) {
+            r = ((Number) role).intValue();
+        } else {
+            r = userMapper.selectById(uid).getRole();
+            redisTemplate.opsForValue().set("anime:role:" + uid, r, 2, java.util.concurrent.TimeUnit.HOURS);
+        }
+        if (r == null || r != 3) {
+            throw new BizException(403, "需要管理员权限");
+        }
+        return uid;
+    }
+
+    /** 取当前用户角色：1买家 2商家 3管理员 */
+    public Integer currentRole() {
+        Long uid = currentUserIdOrNull();
+        if (uid == null) return null;
+        Object role = redisTemplate.opsForValue().get("anime:role:" + uid);
+        if (role instanceof Number) return ((Number) role).intValue();
+        User u = userMapper.selectById(uid);
+        Integer r = u == null ? null : u.getRole();
+        if (r != null) redisTemplate.opsForValue().set("anime:role:" + uid, r, 2, java.util.concurrent.TimeUnit.HOURS);
+        return r;
+    }
+
+    private final com.anime.backend.mapper.UserMapper userMapper;
 }
