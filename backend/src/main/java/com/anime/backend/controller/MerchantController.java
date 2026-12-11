@@ -24,6 +24,17 @@ public class MerchantController {
         return uid;
     }
 
+    /**
+     * 买家自助申请成为卖家：只要登录即可，不能走 requireSeller（买家还没商家权限）。
+     * 申请成功后 user.role 变 2 并自动建好店铺，前端把 sg_role 改成 2 就能进店铺页。
+     */
+    @PostMapping("/apply")
+    public Result<?> apply(@RequestBody(required = false) Map<String, Object> body) {
+        Long uid = auth.requireUserId();
+        String shopName = body == null || body.get("shopName") == null ? null : body.get("shopName").toString();
+        return Result.ok(service.apply(uid, shopName));
+    }
+
     @GetMapping("/home")
     public Result<?> home() { return Result.ok(service.myHome(requireSeller())); }
 

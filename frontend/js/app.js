@@ -29,6 +29,7 @@
     { path: '/goods/:id', component: Pages.Goods },
     { path: '/video', component: Pages.Video, meta: { auth: true } },
     { path: '/orders', component: Pages.Orders, meta: { auth: true } },
+    { path: '/apply', component: Pages.Apply, meta: { auth: true } },
     { path: '/admin', component: Pages.Admin, meta: { auth: true, role: 3 } },
     { path: '/shop', component: Pages.Shop, meta: { auth: true, role: 2 } },
     { path: '/chat', component: Pages.Chat, meta: { auth: true } },
@@ -90,6 +91,7 @@
               <router-link to="/video">视频社区</router-link>
               <router-link to="/orders">我的订单</router-link>
               <router-link to="/chat">消息</router-link>
+              <router-link to="/apply" v-if="role===1" class="apply-link">成为卖家</router-link>
               <router-link to="/shop" v-if="role===2||role===3">我的店铺</router-link>
               <router-link to="/admin" v-if="role===3">管理后台</router-link>
             </nav>

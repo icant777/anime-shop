@@ -204,9 +204,9 @@
         timer: null,
         // 眨眼三帧：0 睁眼 / 1 半闭 / 2 全闭
         bannerFrames: [
-          'assets/img/banner-blink-open.png?v=20261209a',
-          'assets/img/banner-blink-half.png?v=20261209a',
-          'assets/img/banner-blink-closed.png?v=20261209a'
+          'assets/img/banner-blink-open.png?v=20261211a',
+          'assets/img/banner-blink-half.png?v=20261211a',
+          'assets/img/banner-blink-closed.png?v=20261211a'
         ],
         bannerFrame: 0,
         blinkTimer: null,
@@ -634,6 +634,44 @@
       },
       offActivity(a) {
         API.adminToggleActivity(a.id).then(() => { a.status = 3; this.$toast('已下架', 'ok'); }).catch(e => this.$toast(e.message, 'err'));
+      }
+    }
+  };
+
+  // ============ 申请成为卖家（买家自助开通）============
+  P.Apply = {
+    template: `
+      <div class="container page">
+        <div class="page-head section-title">✨ 申请成为卖家</div>
+        <div class="glass apply-card">
+          <div class="apply-intro">
+            <div class="apply-emoji">🏪</div>
+            <h2>开一家属于你的谷子小店</h2>
+            <p class="muted">开通后你可以上架商品、新增类目、和买家聊天，平台身份会从买家变成商家。</p>
+          </div>
+          <div class="admin-form vertical">
+            <input v-model="shopName" placeholder="给你的店铺起个名字（留空则用「用户名的小店」）" maxlength="40">
+            <button class="btn primary" @click="submit" :disabled="loading">{{loading?'开通中...':'立即开通卖家身份'}}</button>
+          </div>
+          <div class="apply-tips">
+            <p>✓ 无需审核，提交后立即生效</p>
+            <p>✓ 一个账号只能开通一家店铺</p>
+            <p>✓ 开通后顶部会出现「我的店铺」入口</p>
+          </div>
+        </div>
+      </div>`,
+    data() { return { shopName: '', loading: false }; },
+    methods: {
+      async submit() {
+        this.loading = true;
+        try {
+          await API.merchantApply(this.shopName.trim());
+          localStorage.setItem('sg_role', '2');
+          this.$toast('开通成功，欢迎成为卖家！', 'ok');
+          this.$router.push('/shop');
+        } catch (e) {
+          this.$toast(e.message || '开通失败', 'err');
+        } finally { this.loading = false; }
       }
     }
   };

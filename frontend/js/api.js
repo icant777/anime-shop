@@ -178,6 +178,11 @@
     adminPublishActivity: async (b) => b,
     adminToggleActivity: async () => true,
     publicActivities: async () => state.activities || [],
+    merchantApply: async (shopName) => {
+      await wait();
+      localStorage.setItem('sg_role', '2');
+      return { shopName: shopName || '演示店铺', id: 1 };
+    },
     merchantHome: async () => ({ shop: { shopName: '演示店铺' }, goods: goodsSeed.slice(0, 5), goodsCount: 5 }),
     merchantAddGoods: async (b) => b,
     merchantToggleGoods: async () => true,
@@ -230,6 +235,7 @@
     adminToggleActivity: (id) => http.post('/api/admin-ext/activities/' + id + '/toggle', {}),
     publicActivities: () => http.get('/api/admin-ext/public/activities'),
     // ===== 商家端 =====
+    merchantApply: (shopName) => http.post('/api/merchant/apply', { shopName }),
     merchantHome: () => http.get('/api/merchant/home'),
     merchantAddGoods: (body) => http.post('/api/merchant/goods', body),
     merchantToggleGoods: (id, status) => http.post('/api/merchant/goods/' + id + '/toggle', { status }),

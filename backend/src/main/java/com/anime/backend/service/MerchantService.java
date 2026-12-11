@@ -5,6 +5,7 @@ import com.anime.backend.entity.*;
 import com.anime.backend.mapper.*;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,39 @@ public class MerchantService {
     private final MerchantMapper merchantMapper;
     private final GoodsMapper goodsMapper;
     private final GoodsCategoryMapper categoryMapper;
+    private final RedisTemplate<String, Object> redisTemplate;
+
+    /**
+     * 买家申请成为卖家（完整版自助开通）：
+     * 1) 只允许正常状态的买家(role=1)申请；2) 建一条 merchant 店铺并绑定当前用户；
+     * 3) 把 user.role 改成 2；4) 清掉 Redis 里的旧角色缓存，否则前端还是买家。
+     * 全程一个事务：任何一步失败都回滚，不会出现"角色变了但没店铺"的脏数据。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Merchant apply(Long userId, String shopName) {
+        User u = userMapper.selectById(userId);
+        if (u == null) throw new BizException("用户不存在");
+        if (u.getStatus() != null && u.getStatus() != 1) throw new BizException("账号状态异常，无法申请");
+        Integer role = u.getRole() == null ? 1 : u.getRole();
+        if (role != 1) throw new BizException(role == 2 ? "你已经是商家了" : "管理员账号无需申请商家");
+
+        Long bound = merchantMapper.selectCount(new LambdaQueryWrapper<Merchant>().eq(Merchant::getOwnerUserId, userId));
+        if (bound != null && bound > 0) throw new BizException("该账号已绑定店铺，请勿重复申请");
+
+        String name = (shopName == null || shopName.isBlank()) ? (u.getUsername() + "的小店") : shopName.trim();
+        Merchant m = new Merchant();
+        m.setShopName(name);
+        m.setOwnerUserId(userId);
+        m.setStatus(1);
+        merchantMapper.insert(m);
+
+        u.setRole(2);
+        userMapper.updateById(u);
+
+        // 角色缓存在 Redis 里存了 2 小时，不清的话接口仍按买家(1)判定，会 403
+        redisTemplate.delete("anime:role:" + userId);
+        return m;
+    }
 
     /** 当前登录用户绑定的商家；没有则抛错 */
     public Merchant myShop(Long userId) {

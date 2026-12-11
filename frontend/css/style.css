@@ -499,3 +499,15 @@ img{display:block;max-width:100%}
 .chat-input input{flex:1;padding:10px 14px;border:1px solid #f0d9e2;border-radius:20px;outline:none;font-size:14px}
 .chat-input input:focus{border-color:var(--pink)}
 @media(max-width:640px){.chat-side{width:130px}.chat-wrap{height:460px}}
+
+/* ===== 申请成为卖家页 ===== */
+.apply-link{color:var(--pink);font-weight:800}
+.apply-card{max-width:640px;margin:0 auto;padding:32px;text-align:center}
+.apply-emoji{font-size:54px;margin-bottom:8px}
+.apply-intro h2{margin:6px 0 10px;color:var(--pink)}
+.apply-intro p{margin:0 auto 20px;max-width:460px;line-height:1.7}
+.apply-card .admin-form.vertical{max-width:440px;margin:0 auto;gap:12px}
+.apply-card .admin-form input{width:100%;padding:12px 14px;border:1px solid #f0d9e2;border-radius:12px;font-size:14px;outline:none}
+.apply-card .admin-form input:focus{border-color:var(--pink)}
+.apply-tips{margin-top:22px;text-align:left;display:inline-block;color:#777;font-size:13px;line-height:1.9}
+.apply-tips p{margin:0}
